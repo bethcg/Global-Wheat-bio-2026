@@ -1,0 +1,27 @@
+#!/bin/sh
+# This shell script blocks commits containing values of secret-like
+# env variables, known token formats and credential files.
+
+set -eu
+# from sample Git hook
+if git rev-parse --verify -q HEAD >/dev/null; then
+	compare=HEAD
+else
+	compare=$(git hash-object -t tree /dev/null)
+fi
+
+changes() {
+	git -c core.quotePath=false diff-index --cached -p -U0 --no-color \
+		--src-prefix=a/ --dst-prefix=b/ "$compare" --
+}
+
+# ACMR = added, copied, modified, renamed
+changed_files() {
+	git -c core.quotePath=false diff-index --cached --name-only --diff-filter=ACMR "$compare" --
+}
+
+action=commit
+fix="Remove the secrets from staged files!
+unstage with 'git rm --cached <file>'. Then commit again."
+
+. "$(git rev-parse --show-toplevel)/.githooks/lib/secret-scan.sh"
